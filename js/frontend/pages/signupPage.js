@@ -1,6 +1,4 @@
 import { setAuth } from "../auth/authState.js";
-// Firebase import
-import { loginWithGoogle } from "../firebaseConfig.js";
 
 let apiClient;
 
@@ -73,6 +71,9 @@ export function renderSignupPage() {
   googleSignupBtn.addEventListener("click", async () => {
     googleSignupBtn.disabled = true;
     try {
+      // Load Firebase only when Google sign-in is requested. This keeps an
+      // unavailable Firebase CDN from preventing the rest of the app loading.
+      const { loginWithGoogle } = await import("../firebaseConfig.js");
       const user = await loginWithGoogle();
       if (user) {
         setAuth(user.accessToken || "firebase-auth-token", {

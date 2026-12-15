@@ -1,11 +1,21 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import compression from "compression";
+import morgan from "morgan";
 import path from "path";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "url";
 import dotenv from "dotenv";
 import priceRoutes from "./backend/routes/priceRoutes.js";
 import authRoutes from "./backend/routes/authRoutes.js";
 import { connectDB } from "./backend/config/db.js";
+import {
+  getAllowedOrigins,
+  getJwtSecret,
+  getRateLimitMax,
+} from "./backend/config/env.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,21 +23,48 @@ function normalizeAuthDomain(value, fallback) {
   const raw = (value || fallback || "").trim();
   if (!raw) return "";
 
-  // Firebase expects authDomain like "project.firebaseapp.com" (no protocol/path).
   return raw
     .replace(/^https?:\/\//i, "")
     .replace(/\/$/, "")
     .split("/")[0];
 }
 
-// Load environment variables
-dotenv.config();
+// Load the conventional .env file, or the existing env file used by this project.
+const envPath = path.join(__dirname, existsSync(path.join(__dirname, ".env")) ? ".env" : "env");
+dotenv.config({ path: envPath });
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
-app.use(cors());
+const allowedOrigins = getAllowedOrigins();
+const corsOptions =
+  allowedOrigins.length === 0
+    ? { origin: true }
+    : {
+        origin: (origin, callback) => {
+          if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+            return;
+          }
+          callback(new Error("Origin not allowed by CORS policy"));
+        },
+      };
+
+const cspDirectives = helmet.contentSecurityPolicy.getDefaultDirectives();
+cspDirectives["script-src-attr"] = ["'unsafe-inline'"];
+app.use(helmet({ contentSecurityPolicy: { directives: cspDirectives } }));
+app.use(compression());
+app.use(morgan("combined"));
+app.use(
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: getRateLimitMax(),
+    standardHeaders: true,
+    legacyHeaders: false,
+  }),
+);
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -102,6 +139,7 @@ const dbReady = connectDB();
 
 async function startServer() {
   try {
+    getJwtSecret();
     await dbReady;
     app.listen(PORT, () => {
       console.log(`

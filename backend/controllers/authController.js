@@ -1,5 +1,16 @@
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { getJwtSecret } from "../config/env.js";
+
+function validatePassword(password = "") {
+  return (
+    typeof password === "string" &&
+    password.length >= 8 &&
+    /[A-Z]/.test(password) &&
+    /[a-z]/.test(password) &&
+    /[0-9]/.test(password)
+  );
+}
 
 export async function register(req, res) {
   try {
@@ -9,6 +20,13 @@ export async function register(req, res) {
       return res
         .status(400)
         .json({ error: true, message: "Name, email, and password required" });
+    }
+    if (!validatePassword(password)) {
+      return res.status(400).json({
+        error: true,
+        message:
+          "Password must be at least 8 characters and include uppercase, lowercase, and number.",
+      });
     }
 
     const existingUser = await User.findOne({ email: email.toLowerCase() });
@@ -28,7 +46,7 @@ export async function register(req, res) {
 
     const token = jwt.sign(
       { id: user._id, email: user.email, name: user.name },
-      process.env.JWT_SECRET || "your-secret-key",
+      getJwtSecret(),
       { expiresIn: "7d" },
     );
 
@@ -74,7 +92,7 @@ export async function login(req, res) {
 
     const token = jwt.sign(
       { id: user._id, email: user.email, name: user.name },
-      process.env.JWT_SECRET || "your-secret-key",
+      getJwtSecret(),
       { expiresIn: "7d" },
     );
 

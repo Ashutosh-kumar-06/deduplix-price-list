@@ -2,6 +2,12 @@ import mongoose from "mongoose";
 
 const priceListSchema = new mongoose.Schema(
   {
+    ownerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
     plNumber: {
       type: String,
       required: true,

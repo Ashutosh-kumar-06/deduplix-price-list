@@ -10,7 +10,15 @@ export function getAuthToken() {
 
 export function getCurrentAuthUser() {
   const json = localStorage.getItem(USER_STORAGE_KEY);
-  return json ? JSON.parse(json) : null;
+  if (!json) return null;
+
+  try {
+    return JSON.parse(json);
+  } catch (error) {
+    console.warn("Discarding invalid saved user session:", error);
+    clearAuth();
+    return null;
+  }
 }
 
 export function setAuth(token, user) {

@@ -46,6 +46,8 @@ Create a .env file in the project root:
 PORT=3000
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/<db>?retryWrites=true&w=majority
 JWT_SECRET=replace-with-a-strong-secret
+CORS_ORIGINS=http://localhost:3000
+RATE_LIMIT_MAX=300
 
 # Firebase public config exposed via /app-config.js
 
@@ -60,8 +62,21 @@ FIREBASE_MEASUREMENT_ID=
 Notes:
 
 - FIREBASE_API_KEY is required for Google popup login.
+- JWT_SECRET must be at least 32 characters.
 - If FIREBASE_AUTH_DOMAIN is empty, defaults are used from server-side runtime config.
 - GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_CALLBACK_URL are not required for the current live Google login path because backend Passport Google routes are not active.
+
+## 6.1) SaaS Security Baseline
+
+This project now includes a production-grade baseline for API security:
+
+- Helmet security headers.
+- Global request rate limiting.
+- Gzip compression.
+- HTTP request logging with Morgan.
+- Strict JWT secret validation (startup fails if weak/missing).
+- Protected price routes (Bearer token required).
+- Per-user data isolation (each user accesses only their own records).
 
 ## 6) Setup and Run
 
@@ -159,51 +174,63 @@ Common mapped fields:
 
 ## 11) Project Structure
 
+```text
 deduplix-price-list/
-index.html
-server.js
-package.json
-backend/
-config/
-db.js
-passport.js
-controllers/
-authController.js
-priceController.js
-middleware/
-authMiddleware.js
-models/
-PriceList.js
-ResolutionHistory.js
-User.js
-routes/
-authRoutes.js
-priceRoutes.js
-utils/
-csvParser.js
-duplicateChecker.js
-css/
-styles.css
-js/frontend/
-firebaseConfig.js
-main.js
-navigation.js
-api/client.js
-auth/authState.js
-pages/
-dashboardPage.js
-duplicatesPage.js
-landingPage.js
-loginPage.js
-recordsPage.js
-signupPage.js
-uploadPage.js
-ui/
-modal.js
-sidebar.js
-toast.js
-topbar.js
-tour.js
+|-- index.html                  # App shell entry point
+|-- server.js                   # Express server bootstrap
+|-- package.json                # Scripts and dependencies
+|-- test.json                   # Sample/test data
+|-- backend/
+|   |-- config/
+|   |   |-- db.js               # MongoDB connection setup
+|   |   `-- passport.js         # Passport strategy config (Google routes currently stubbed)
+|   |-- controllers/
+|   |   |-- authController.js   # Auth handlers (register, login, profile)
+|   |   `-- priceController.js  # Price-list and duplicate resolution handlers
+|   |-- middleware/
+|   |   `-- authMiddleware.js   # JWT auth guard
+|   |-- models/
+|   |   |-- PriceList.js         # Price list schema
+|   |   |-- ResolutionHistory.js # Resolution tracking schema
+|   |   `-- User.js              # User schema
+|   |-- routes/
+|   |   |-- authRoutes.js       # Auth route definitions
+|   |   `-- priceRoutes.js      # Price route definitions
+|   `-- utils/
+|       |-- csvParser.js        # CSV parsing and normalization helpers
+|       `-- duplicateChecker.js # Exact/fuzzy duplicate detection logic
+|-- css/
+|   `-- styles.css               # Global styling
+`-- js/
+    `-- frontend/
+        |-- firebaseConfig.js    # Firebase initialization + Google popup auth
+        |-- main.js              # Frontend entry/boot flow
+        |-- navigation.js        # SPA-style route transitions
+        |-- api/
+        |   `-- client.js        # API client wrapper
+        |-- auth/
+        |   `-- authState.js     # Token/user state management
+        |-- pages/
+        |   |-- dashboardPage.js
+        |   |-- duplicatesPage.js
+        |   |-- landingPage.js
+        |   |-- loginPage.js
+        |   |-- recordsPage.js
+        |   |-- signupPage.js
+        |   `-- uploadPage.js
+        `-- ui/
+            |-- modal.js
+            |-- sidebar.js
+            |-- toast.js
+            |-- topbar.js
+            `-- tour.js
+```
+
+High-level split:
+
+- backend/: API, DB models, auth, upload parsing, and duplicate logic.
+- js/frontend/: Browser-side app modules (pages, UI components, auth state, API client).
+- css/: Global visual styling.
 
 ## 12) Known Limitations
 

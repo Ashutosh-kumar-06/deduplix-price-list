@@ -6,6 +6,22 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true, lowercase: true },
     passwordHash: { type: String, required: true },
+    planCode: {
+      type: String,
+      enum: ["free", "pro", "business"],
+      default: "free",
+      index: true,
+    },
+    subscriptionStatus: {
+      type: String,
+      enum: ["active", "trialing", "past_due", "canceled", "none"],
+      default: "none",
+    },
+    stripeCustomerId: { type: String, default: "" },
+    stripeSubscriptionId: { type: String, default: "" },
+    stripePriceId: { type: String, default: "" },
+    currentPeriodStart: { type: Date },
+    currentPeriodEnd: { type: Date },
   },
   { timestamps: true },
 );

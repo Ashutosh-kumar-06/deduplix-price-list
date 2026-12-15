@@ -1,4 +1,5 @@
 import express from "express";
+import { verifyToken } from "../middleware/authMiddleware.js";
 import {
   uploadPriceList,
   getPrices,
@@ -16,7 +17,9 @@ import {
 
 const router = express.Router();
 
-// Public endpoints
+router.use(verifyToken);
+
+// Protected endpoints
 router.post("/upload", uploadPriceList);
 router.get("/", getPrices);
 router.get("/duplicates", getDuplicateGroups);

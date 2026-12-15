@@ -105,6 +105,10 @@ function getDuplicateRecordIds(groups) {
   ];
 }
 
+function ownerScope(req) {
+  return { ownerId: req.user.id };
+}
+
 export async function uploadPriceList(req, res) {
   try {
     const { format, content } = req.body;
@@ -131,6 +135,7 @@ export async function uploadPriceList(req, res) {
         const plNumber = extractPLNumber(r);
 
         return {
+          ownerId: req.user.id,
           plNumber,
           description: extractDescription(r),
           category: extractCategory(r),
@@ -179,6 +184,7 @@ export async function getPrices(req, res) {
 
     if (status === "duplicate") {
       const activeRecords = await PriceList.find({
+        ...ownerScope(req),
         status: { $ne: "removed" },
       });
       const duplicateGroups = findScoredDuplicateGroups(activeRecords);
@@ -186,6 +192,7 @@ export async function getPrices(req, res) {
 
       const duplicateFilter = {
         $and: [
+          ownerScope(req),
           { status: { $ne: "removed" } },
           { $or: [{ _id: { $in: duplicateIds } }, { status: "duplicate" }] },
         ],
@@ -206,6 +213,7 @@ export async function getPrices(req, res) {
       total = await PriceList.countDocuments(duplicateFilter);
     } else {
       const filter = {};
+      Object.assign(filter, ownerScope(req));
 
       // Preserve previous default behavior (exclude removed) only when
       // status is omitted. Explicit "all" should include every status.
@@ -246,6 +254,7 @@ export async function createPrice(req, res) {
     }
 
     const record = new PriceList({
+      ownerId: req.user.id,
       plNumber,
       description,
       category,
@@ -270,8 +279,8 @@ export async function updatePrice(req, res) {
 
     const normalizedPrice = normalizePriceValue(price);
 
-    const record = await PriceList.findByIdAndUpdate(
-      id,
+    const record = await PriceList.findOneAndUpdate(
+      { _id: id, ...ownerScope(req) },
       {
         plNumber: plNumber || undefined,
         description: description || undefined,
@@ -301,8 +310,8 @@ export async function deletePrice(req, res) {
   try {
     const { id } = req.params;
 
-    const record = await PriceList.findByIdAndUpdate(
-      id,
+    const record = await PriceList.findOneAndUpdate(
+      { _id: id, ...ownerScope(req) },
       { status: "removed" },
       { new: true },
     );
@@ -319,7 +328,10 @@ export async function deletePrice(req, res) {
 
 export async function getDuplicateGroups(req, res) {
   try {
-    const records = await PriceList.find({ status: { $ne: "removed" } });
+    const records = await PriceList.find({
+      ...ownerScope(req),
+      status: { $ne: "removed" },
+    });
 
     const duplicates = findScoredDuplicateGroups(records);
 
@@ -349,21 +361,27 @@ export async function removeDuplicate(req, res) {
     let updated = null;
 
     if (action === "merge" && keepId && removeId) {
-      updated = await PriceList.findByIdAndUpdate(removeId, {
+      updated = await PriceList.findOneAndUpdate(
+        { _id: removeId, ...ownerScope(req) },
+        {
         status: "removed",
-      });
+        },
+      );
       await ResolutionHistory.create({
         action: "merge",
         keepId,
         removeId,
-        performedBy: "user",
+        performedBy: req.user.id,
       });
     } else {
-      updated = await PriceList.findByIdAndUpdate(id, { status: "removed" });
+      updated = await PriceList.findOneAndUpdate(
+        { _id: id, ...ownerScope(req) },
+        { status: "removed" },
+      );
       await ResolutionHistory.create({
         action: "delete",
         removeId: id,
-        performedBy: "user",
+        performedBy: req.user.id,
       });
     }
 
@@ -382,16 +400,22 @@ export async function resolveDuplicate(req, res) {
     const { action, keepId, removeId } = req.body;
 
     if (action === "merge" && keepId && removeId) {
-      await PriceList.findByIdAndUpdate(removeId, { status: "removed" });
+      await PriceList.findOneAndUpdate(
+        { _id: removeId, ...ownerScope(req) },
+        { status: "removed" },
+      );
     } else if (action === "delete" && removeId) {
-      await PriceList.findByIdAndUpdate(removeId, { status: "removed" });
+      await PriceList.findOneAndUpdate(
+        { _id: removeId, ...ownerScope(req) },
+        { status: "removed" },
+      );
     }
 
     await ResolutionHistory.create({
       action,
       keepId: action === "merge" ? keepId : undefined,
       removeId,
-      performedBy: "user",
+      performedBy: req.user.id,
     });
 
     res.json({ success: true, message: "Resolution recorded" });
@@ -402,8 +426,11 @@ export async function resolveDuplicate(req, res) {
 
 export async function getPriceStats(req, res) {
   try {
-    const allRecords = await PriceList.find();
-    const activeRecords = await PriceList.find({ status: "active" });
+    const allRecords = await PriceList.find(ownerScope(req));
+    const activeRecords = await PriceList.find({
+      ...ownerScope(req),
+      status: "active",
+    });
     const duplicateGroups = findScoredDuplicateGroups(activeRecords);
     const duplicateRecordIds = getDuplicateRecordIds(duplicateGroups);
     const resolutions = await ResolutionHistory.countDocuments();
@@ -464,7 +491,8 @@ export async function getPriceStats(req, res) {
 
 export async function bulkResolveRecords(req, res) {
   try {
-    const { action, ids = [], items = [], performedBy = "user" } = req.body;
+    const { action, ids = [], items = [], performedBy } = req.body;
+    const actor = performedBy || req.user.id;
 
     if (!["delete", "merge", "mark-duplicate"].includes(action)) {
       return res
@@ -478,7 +506,7 @@ export async function bulkResolveRecords(req, res) {
       }
 
       const result = await PriceList.updateMany(
-        { _id: { $in: ids }, status: { $ne: "removed" } },
+        { _id: { $in: ids }, ...ownerScope(req), status: { $ne: "removed" } },
         { status: "duplicate" },
       );
 
@@ -495,14 +523,14 @@ export async function bulkResolveRecords(req, res) {
       }
 
       const result = await PriceList.updateMany(
-        { _id: { $in: ids } },
+        { _id: { $in: ids }, ...ownerScope(req) },
         { status: "removed" },
       );
 
       const historyRows = ids.map((id) => ({
         action: "delete",
         removeId: id,
-        performedBy,
+        performedBy: actor,
       }));
       if (historyRows.length) {
         await ResolutionHistory.insertMany(historyRows);
@@ -530,7 +558,7 @@ export async function bulkResolveRecords(req, res) {
     }
 
     const result = await PriceList.updateMany(
-      { _id: { $in: removeIds } },
+      { _id: { $in: removeIds }, ...ownerScope(req) },
       { status: "removed" },
     );
 
@@ -540,7 +568,7 @@ export async function bulkResolveRecords(req, res) {
         action: "merge",
         keepId: item.keepId,
         removeId: item.removeId,
-        performedBy,
+        performedBy: actor,
       }));
 
     if (historyRows.length) {
@@ -559,7 +587,10 @@ export async function bulkResolveRecords(req, res) {
 
 export async function downloadDuplicateReport(req, res) {
   try {
-    const records = await PriceList.find({ status: { $ne: "removed" } }).lean();
+    const records = await PriceList.find({
+      ...ownerScope(req),
+      status: { $ne: "removed" },
+    }).lean();
     const duplicateGroups = findScoredDuplicateGroups(records);
 
     const rows = duplicateGroups.flatMap((group) => {
@@ -593,7 +624,10 @@ export async function downloadDuplicateReport(req, res) {
 
 export async function downloadCleaned(req, res) {
   try {
-    const records = await PriceList.find({ status: "active" })
+    const records = await PriceList.find({
+      ...ownerScope(req),
+      status: "active",
+    })
       .sort({ createdAt: 1, _id: 1 })
       .lean();
 
