@@ -68,8 +68,9 @@ app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Serve static files (Frontend code)
-app.use(express.static(path.join(__dirname)));
+// Serve frontend assets from public/ (also served directly by Vercel's CDN).
+const publicDir = path.join(__dirname, "public");
+app.use(express.static(publicDir));
 
 // API Routes
 app.use("/api/auth", authRoutes);
@@ -120,9 +121,9 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Serve index.html for all unmatched routes
+// Serve the frontend shell for unmatched routes
 app.get("*", (req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"));
+  res.sendFile(path.join(publicDir, "index.html"));
 });
 
 // Error handling

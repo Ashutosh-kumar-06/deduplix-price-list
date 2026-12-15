@@ -176,61 +176,40 @@ Common mapped fields:
 
 ```text
 deduplix-price-list/
-|-- index.html                  # App shell entry point
-|-- server.js                   # Express server bootstrap
-|-- package.json                # Scripts and dependencies
-|-- test.json                   # Sample/test data
+|-- public/                      # Frontend files served by Vercel's CDN
+|   |-- index.html               # App shell entry point
+|   |-- favicon.svg
+|   |-- css/styles.css
+|   `-- js/frontend/             # Browser-side app modules
+|-- server.js                    # Express server bootstrap
+|-- package.json                 # Scripts and dependencies
+|-- test.json                    # Sample/test data
 |-- backend/
 |   |-- config/
-|   |   |-- db.js               # MongoDB connection setup
-|   |   `-- passport.js         # Passport strategy config (Google routes currently stubbed)
+|   |   |-- db.js                # MongoDB connection setup
+|   |   `-- passport.js          # Passport strategy config (Google routes currently stubbed)
 |   |-- controllers/
-|   |   |-- authController.js   # Auth handlers (register, login, profile)
-|   |   `-- priceController.js  # Price-list and duplicate resolution handlers
+|   |   |-- authController.js    # Auth handlers (register, login, profile)
+|   |   `-- priceController.js   # Price-list and duplicate resolution handlers
 |   |-- middleware/
-|   |   `-- authMiddleware.js   # JWT auth guard
+|   |   `-- authMiddleware.js    # JWT auth guard
 |   |-- models/
-|   |   |-- PriceList.js         # Price list schema
+|   |   |-- PriceList.js        # Price list schema
 |   |   |-- ResolutionHistory.js # Resolution tracking schema
-|   |   `-- User.js              # User schema
+|   |   `-- User.js             # User schema
 |   |-- routes/
-|   |   |-- authRoutes.js       # Auth route definitions
-|   |   `-- priceRoutes.js      # Price route definitions
+|   |   |-- authRoutes.js        # Auth route definitions
+|   |   `-- priceRoutes.js       # Price route definitions
 |   `-- utils/
-|       |-- csvParser.js        # CSV parsing and normalization helpers
-|       `-- duplicateChecker.js # Exact/fuzzy duplicate detection logic
-|-- css/
-|   `-- styles.css               # Global styling
-`-- js/
-    `-- frontend/
-        |-- firebaseConfig.js    # Firebase initialization + Google popup auth
-        |-- main.js              # Frontend entry/boot flow
-        |-- navigation.js        # SPA-style route transitions
-        |-- api/
-        |   `-- client.js        # API client wrapper
-        |-- auth/
-        |   `-- authState.js     # Token/user state management
-        |-- pages/
-        |   |-- dashboardPage.js
-        |   |-- duplicatesPage.js
-        |   |-- landingPage.js
-        |   |-- loginPage.js
-        |   |-- recordsPage.js
-        |   |-- signupPage.js
-        |   `-- uploadPage.js
-        `-- ui/
-            |-- modal.js
-            |-- sidebar.js
-            |-- toast.js
-            |-- topbar.js
-            `-- tour.js
+|       |-- csvParser.js         # CSV parsing and normalization helpers
+|       `-- duplicateChecker.js  # Exact/fuzzy duplicate detection logic
 ```
 
 High-level split:
 
 - backend/: API, DB models, auth, upload parsing, and duplicate logic.
-- js/frontend/: Browser-side app modules (pages, UI components, auth state, API client).
-- css/: Global visual styling.
+- public/js/frontend/: Browser-side app modules (pages, UI components, auth state, API client).
+- public/css/: Global visual styling.
 
 ## 12) Known Limitations
 
