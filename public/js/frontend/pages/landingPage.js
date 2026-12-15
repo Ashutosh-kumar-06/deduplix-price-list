@@ -17,7 +17,7 @@ export function renderLandingPage() {
     <div class="landing-wrap">
       <section class="landing-hero">
         <div class="landing-kicker">Data quality platform</div>
-        <h1>AI-powered Price List Deduplication</h1>
+        <h1>Price List Deduplication</h1>
         <p>
           Upload -> Detect duplicates -> Review -> Clean data. Turn messy vendor lists
           into trusted, audit-ready records in minutes.
